@@ -1,0 +1,43 @@
+﻿============================= test session starts =============================
+platform win32 -- Python 3.13.5, pytest-8.3.4, pluggy-1.5.0
+rootdir: G:\Meu Drive\Doutorado - IME\Tese\APP_DOSE_2_RISK
+configfile: pytest.ini
+testpaths: tests
+plugins: anyio-4.7.0, langsmith-0.7.13, cov-7.0.0
+collected 228 items / 4 deselected / 224 selected
+
+tests\integration\test_pipeline.py .                                     [  0%]
+tests\unit\test_extractor_versions.py .............                      [  6%]
+tests\unit\test_risk_calculator.py ..................................... [ 22%]
+........................................................................ [ 54%]
+........................................................................ [ 87%]
+.............................                                            [100%]
+
+============================== warnings summary ===============================
+C:\Users\alvar\anaconda3\Lib\site-packages\pandas\core\computation\expressions.py:22
+  C:\Users\alvar\anaconda3\Lib\site-packages\pandas\core\computation\expressions.py:22: UserWarning: Pandas requires version '2.10.2' or newer of 'numexpr' (version '2.10.1' currently installed).
+    from pandas.core.computation.check import NUMEXPR_INSTALLED
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=============================== tests coverage ================================
+_______________ coverage: platform win32, python 3.13.5-final-0 _______________
+
+Name                                Stmts   Miss Branch BrPart  Cover   Missing
+-------------------------------------------------------------------------------
+dose2risk\__init__.py                   0      0      0      0   100%
+dose2risk\api\__init__.py              31     23      2      0    24%   13-19, 22-56
+dose2risk\api\routes.py               196    196     76      0     0%   2-305
+dose2risk\core\__init__.py              4      0      0      0   100%
+dose2risk\core\auditor.py             253    253     78      0     0%   1-414
+dose2risk\core\extractor.py            89     17     34      5    77%   72-74, 99-101, 202->224, 209-216, 251-252, 255->254, 279->282, 290-291
+dose2risk\core\pipeline.py             38     29      4      0    21%   43-48, 68-118
+dose2risk\core\reporter.py             60     11     14      3    81%   174-175, 188-189, 198-199, 209->178, 211-212, 237-239
+dose2risk\core\risk_calculator.py     335     54    106     20    80%   140, 156-158, 248-250, 253-254, 365-366, 448-449, 466-467, 489, 500-501, 505->507, 511-519, 541-542, 555, 578, 597-611, 614-632, 648, 671->674, 717, 761-764, 769, 775->766, 791, 810-816, 834-846, 852-853
+dose2risk\core\transposer.py           27     21      4      0    19%   41-42, 64-135
+dose2risk\core\validator.py            14      4      0      0    71%   122-125
+dose2risk\vis\__init__.py               0      0      0      0   100%
+dose2risk\vis\charts.py                79     44     20      3    42%   56-57, 65-66, 86-102, 106, 112-173
+-------------------------------------------------------------------------------
+TOTAL                                1126    652    338     31    40%
+Coverage HTML written to dir htmlcov
+================ 224 passed, 4 deselected, 1 warning in 3.17s =================

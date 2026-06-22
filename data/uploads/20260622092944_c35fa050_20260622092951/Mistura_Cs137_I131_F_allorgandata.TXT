@@ -1,0 +1,148 @@
+HotSpot  Version 3.1.2 General Plume
+jun 17, 2026 00:09:24
+
+Source Term                : C:\Users\falko\OneDrive\Área de Trabalho\mestrado IME\hotspot\Artigo Cs137_I131mix 16jun2026\Cs137_I131 mix_16jun2026\Mistura Cs137_I131.mix (Mixture Scale Factor = 1,0000E+00)
+                             Cs137 plus I131
+Effective Release Height   : 0,00 m
+Wind Speed (h=10 m)        : 3,00 m/s
+Wind Speed (h=H-eff)       : 1,14 m/s
+Stability Class (City)     : F
+Receptor Height            : 1,5 m
+Inversion Layer Height     : None
+Sample Time                : 10,000 min
+Breathing Rate             : 3,33E-04 m3/sec
+Distance Coordinates       : All distances are on the Plume Centerline
+
+Maximum Dose Distance      : 0,011 km   
+Maximum TEDE               : 30 Sv
+Inner  Contour Dose        : 0,700 Sv
+Middle Contour Dose        : 0,100 Sv
+Outer  Contour Dose        : 0,050 Sv
+Exceeds Inner  Dose Out To : 0,13 km   
+Exceeds Middle Dose Out To : 0,37 km   
+Exceeds Outer  Dose Out To : 0,56 km   
+
+
+      Include Plume Passage Inhalation and Submersion
+      Include Ground Shine (Weathering Correction Factor : None)
+      Exposure Window:(Start: 0,00 days; Duration: 4,00 days)  [100% stay time].
+      Initial Deposition and Dose Rate shown
+      Ground Roughness Correction Factor: 1,000
+
+                             RESPIRABLE
+ DISTANCE      T E D E     TIME-INTEGRATED   GROUND SURFACE    GROUND SHINE    ARRIVAL
+                          AIR CONCENTRATION    DEPOSITION       DOSE RATE       TIME
+    km          (Sv)         (Bq-sec)/m3        (kBq/m2)          (Sv/hr)     (hour:min)
+ _______________________________________________________________________________________
+   0,100        1,2E+00         3,6E+11          1,1E+06          1,5E-03        00:01
+ ----------------------------------------------------------------------------
+  Target Organ Committed Dose Equivalent (Sv), at Location    0,100       km   
+
+  Skin.........[3,5E-01]  Lung.........[3,0E-01]  thyroid......[3,1E+01]
+  Surface Bone.[3,1E-01]  Red Marrow...[2,3E-01]  Liver........[2,3E-01]
+  Spleen.......[2,3E-01]  Ovaries......[2,2E-01]  Adrenals.....[2,3E-01]
+  Breast.......[2,4E-01]  Stomach Wall.[2,3E-01]  SI Wall......[2,3E-01]
+  ULI Wall.....[2,3E-01]  LLI Wall.....[2,3E-01]  Bladder Wall.[2,3E-01]
+  Thymus.......[2,4E-01]  Esophagus....[2,2E-01]  Muscle.......[2,4E-01]
+  Kidneys......[2,3E-01]  Testes.......[2,5E-01]  Uterus.......[2,3E-01]
+  Pancreas.....[2,1E-01]  Brain........[1,2E-01]
+ ----------------------------------------------------------------------------
+ ----------------------------------------------------------------------------
+   0,500        6,1E-02         1,8E+10          5,5E+04          7,8E-05        00:07
+ ----------------------------------------------------------------------------
+  Target Organ Committed Dose Equivalent (Sv), at Location    0,500       km   
+
+  Skin.........[1,8E-02]  Lung.........[1,6E-02]  thyroid......[1,6E+00]
+  Surface Bone.[1,6E-02]  Red Marrow...[1,2E-02]  Liver........[1,2E-02]
+  Spleen.......[1,2E-02]  Ovaries......[1,1E-02]  Adrenals.....[1,2E-02]
+  Breast.......[1,2E-02]  Stomach Wall.[1,2E-02]  SI Wall......[1,2E-02]
+  ULI Wall.....[1,2E-02]  LLI Wall.....[1,2E-02]  Bladder Wall.[1,2E-02]
+  Thymus.......[1,2E-02]  Esophagus....[1,1E-02]  Muscle.......[1,2E-02]
+  Kidneys......[1,2E-02]  Testes.......[1,3E-02]  Uterus.......[1,2E-02]
+  Pancreas.....[1,1E-02]  Brain........[6,2E-03]
+ ----------------------------------------------------------------------------
+ ----------------------------------------------------------------------------
+   1,000        1,9E-02         5,8E+09          1,7E+04          2,5E-05        00:14
+ ----------------------------------------------------------------------------
+  Target Organ Committed Dose Equivalent (Sv), at Location    1,000       km   
+
+  Skin.........[5,6E-03]  Lung.........[4,9E-03]  thyroid......[5,1E-01]
+  Surface Bone.[5,0E-03]  Red Marrow...[3,8E-03]  Liver........[3,7E-03]
+  Spleen.......[3,7E-03]  Ovaries......[3,6E-03]  Adrenals.....[3,7E-03]
+  Breast.......[3,9E-03]  Stomach Wall.[3,7E-03]  SI Wall......[3,7E-03]
+  ULI Wall.....[3,7E-03]  LLI Wall.....[3,7E-03]  Bladder Wall.[3,7E-03]
+  Thymus.......[3,8E-03]  Esophagus....[3,6E-03]  Muscle.......[3,9E-03]
+  Kidneys......[3,7E-03]  Testes.......[4,0E-03]  Uterus.......[3,7E-03]
+  Pancreas.....[3,5E-03]  Brain........[2,0E-03]
+ ----------------------------------------------------------------------------
+ ----------------------------------------------------------------------------
+   2,000        6,8E-03         2,1E+09          6,2E+03          8,7E-06        00:29
+ ----------------------------------------------------------------------------
+  Target Organ Committed Dose Equivalent (Sv), at Location    2,000       km   
+
+  Skin.........[2,0E-03]  Lung.........[1,7E-03]  thyroid......[1,8E-01]
+  Surface Bone.[1,8E-03]  Red Marrow...[1,3E-03]  Liver........[1,3E-03]
+  Spleen.......[1,3E-03]  Ovaries......[1,3E-03]  Adrenals.....[1,3E-03]
+  Breast.......[1,4E-03]  Stomach Wall.[1,3E-03]  SI Wall......[1,3E-03]
+  ULI Wall.....[1,3E-03]  LLI Wall.....[1,3E-03]  Bladder Wall.[1,3E-03]
+  Thymus.......[1,3E-03]  Esophagus....[1,3E-03]  Muscle.......[1,4E-03]
+  Kidneys......[1,3E-03]  Testes.......[1,4E-03]  Uterus.......[1,3E-03]
+  Pancreas.....[1,2E-03]  Brain........[6,9E-04]
+ ----------------------------------------------------------------------------
+ ----------------------------------------------------------------------------
+   4,000        2,7E-03         8,0E+08          2,4E+03          3,4E-06        00:58
+ ----------------------------------------------------------------------------
+  Target Organ Committed Dose Equivalent (Sv), at Location    4,000       km   
+
+  Skin.........[7,7E-04]  Lung.........[6,8E-04]  thyroid......[7,1E-02]
+  Surface Bone.[6,9E-04]  Red Marrow...[5,2E-04]  Liver........[5,1E-04]
+  Spleen.......[5,1E-04]  Ovaries......[5,0E-04]  Adrenals.....[5,1E-04]
+  Breast.......[5,3E-04]  Stomach Wall.[5,1E-04]  SI Wall......[5,1E-04]
+  ULI Wall.....[5,1E-04]  LLI Wall.....[5,2E-04]  Bladder Wall.[5,1E-04]
+  Thymus.......[5,3E-04]  Esophagus....[5,0E-04]  Muscle.......[5,4E-04]
+  Kidneys......[5,1E-04]  Testes.......[5,5E-04]  Uterus.......[5,0E-04]
+  Pancreas.....[4,8E-04]  Brain........[2,7E-04]
+ ----------------------------------------------------------------------------
+ ----------------------------------------------------------------------------
+   6,000        1,6E-03         4,8E+08          1,4E+03          2,1E-06        01:27
+ ----------------------------------------------------------------------------
+  Target Organ Committed Dose Equivalent (Sv), at Location    6,000       km   
+
+  Skin.........[4,7E-04]  Lung.........[4,1E-04]  thyroid......[4,3E-02]
+  Surface Bone.[4,2E-04]  Red Marrow...[3,1E-04]  Liver........[3,1E-04]
+  Spleen.......[3,1E-04]  Ovaries......[3,0E-04]  Adrenals.....[3,1E-04]
+  Breast.......[3,2E-04]  Stomach Wall.[3,1E-04]  SI Wall......[3,0E-04]
+  ULI Wall.....[3,1E-04]  LLI Wall.....[3,1E-04]  Bladder Wall.[3,1E-04]
+  Thymus.......[3,2E-04]  Esophagus....[3,0E-04]  Muscle.......[3,2E-04]
+  Kidneys......[3,0E-04]  Testes.......[3,3E-04]  Uterus.......[3,0E-04]
+  Pancreas.....[2,9E-04]  Brain........[1,6E-04]
+ ----------------------------------------------------------------------------
+ ----------------------------------------------------------------------------
+   8,000        1,1E-03         3,4E+08          1,0E+03          1,5E-06        01:56
+ ----------------------------------------------------------------------------
+  Target Organ Committed Dose Equivalent (Sv), at Location    8,000       km   
+
+  Skin.........[3,3E-04]  Lung.........[2,9E-04]  thyroid......[3,0E-02]
+  Surface Bone.[2,9E-04]  Red Marrow...[2,2E-04]  Liver........[2,2E-04]
+  Spleen.......[2,2E-04]  Ovaries......[2,1E-04]  Adrenals.....[2,2E-04]
+  Breast.......[2,3E-04]  Stomach Wall.[2,2E-04]  SI Wall......[2,2E-04]
+  ULI Wall.....[2,2E-04]  LLI Wall.....[2,2E-04]  Bladder Wall.[2,2E-04]
+  Thymus.......[2,2E-04]  Esophagus....[2,1E-04]  Muscle.......[2,3E-04]
+  Kidneys......[2,2E-04]  Testes.......[2,4E-04]  Uterus.......[2,2E-04]
+  Pancreas.....[2,0E-04]  Brain........[1,1E-04]
+ ----------------------------------------------------------------------------
+ ----------------------------------------------------------------------------
+  10,000        8,7E-04         2,6E+08          7,9E+02          1,1E-06        02:25
+ ----------------------------------------------------------------------------
+  Target Organ Committed Dose Equivalent (Sv), at Location   10,000       km   
+
+  Skin.........[2,5E-04]  Lung.........[2,2E-04]  thyroid......[2,3E-02]
+  Surface Bone.[2,3E-04]  Red Marrow...[1,7E-04]  Liver........[1,7E-04]
+  Spleen.......[1,7E-04]  Ovaries......[1,6E-04]  Adrenals.....[1,7E-04]
+  Breast.......[1,7E-04]  Stomach Wall.[1,7E-04]  SI Wall......[1,7E-04]
+  ULI Wall.....[1,7E-04]  LLI Wall.....[1,7E-04]  Bladder Wall.[1,7E-04]
+  Thymus.......[1,7E-04]  Esophagus....[1,6E-04]  Muscle.......[1,8E-04]
+  Kidneys......[1,7E-04]  Testes.......[1,8E-04]  Uterus.......[1,7E-04]
+  Pancreas.....[1,6E-04]  Brain........[8,8E-05]
+ ----------------------------------------------------------------------------
+ ----------------------------------------------------------------------------

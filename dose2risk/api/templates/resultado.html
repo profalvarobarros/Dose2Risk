@@ -1,0 +1,225 @@
+{% extends "base.html" %}
+
+{% block title %}{{ _('Resultados') }} - Dose2Risk{% endblock %}
+
+{% block content %}
+<div class="result-container">
+    <h2>{{ _('Relatório de Resultados') }}</h2>
+    <p>{{ _('Abaixo estão os relatórios técnicos e arquivos de dados gerados pelo processamento.') }}</p>
+
+    <div class="results-wrapper">
+
+        <!-- 1. Destaque Principal: Risco Calculado -->
+        {% for arquivo in arquivos_saida %}
+        {% if '3_calculated_risks' in arquivo %}
+        <div class="report-card primary">
+            <div class="report-card-content">
+                <div class="report-card-icon">
+                    <i data-lucide="file-text"></i>
+                </div>
+                <div class="report-card-info">
+                    <h3>{{ _('Cálculos de Risco (ERR)') }}</h3>
+                    <span class="report-card-desc">{{ _('Contém os cálculos finais de risco (ERR) para cada órgão e tipo de câncer, baseados nos modelos BEIR.') }}</span>
+                    <p class="filename">{{ arquivo }}</p>
+                </div>
+            </div>
+            <a href="{{ url_for('main.download_arquivo', id_execucao=id_saida, nome_arquivo=arquivo) }}"
+                class="download-btn-sm">
+                <i data-lucide="download"></i> {{ _('Baixar CSV') }}
+            </a>
+        </div>
+        {% endif %}
+        {% endfor %}
+
+        <!-- 2. Visualização de Gráficos -->
+        {% if imagens_graficos %}
+        <div class="report-card success" style="cursor: pointer;" onclick="openGallery()">
+            <div class="report-card-content">
+                <div class="report-card-icon">
+                    <i data-lucide="line-chart"></i>
+                </div>
+                <div class="report-card-info">
+                    <h3>{{ _('Visualizar Gráficos de Risco') }}</h3>
+                    <span class="report-card-desc">{{ _('Navegue pelos gráficos de risco (ERR) gerados para visualização rápida.') }}</span>
+                    <p class="filename">{{ imagens_graficos|length }} {{ _('gráficos disponíveis para análise') }}</p>
+                </div>
+            </div>
+            <button class="download-btn-sm">
+                <i data-lucide="eye"></i> {{ _('Abrir Galeria') }}
+            </button>
+        </div>
+        {% endif %}
+
+        <!-- 3. Log Técnico -->
+        {% for arquivo in arquivos_saida %}
+        {% if '4_execution_log' in arquivo %}
+        <div class="report-card secondary">
+            <div class="report-card-content">
+                <div class="report-card-icon">
+                    <i data-lucide="terminal"></i>
+                </div>
+                <div class="report-card-info">
+                    <h3>{{ _('Log de Processamento') }}</h3>
+                    <span class="report-card-desc">{{ _('Registro técnico detalhado para fins de auditoria e rastreabilidade.') }}</span>
+                    <p class="filename">{{ arquivo }}</p>
+                </div>
+            </div>
+            <a href="{{ url_for('main.download_arquivo', id_execucao=id_saida, nome_arquivo=arquivo) }}"
+                class="download-btn-sm">
+                <i data-lucide="download"></i> {{ _('Baixar Log') }}
+            </a>
+        </div>
+        {% endif %}
+        {% endfor %}
+
+        <!-- 4. Acordeão: Dados Intermediários -->
+        <div class="accordion">
+            <button class="accordion-header" onclick="toggleAccordion('traceability-files')">
+                <span>
+                    <i data-lucide="layers" style="margin-right: 8px; vertical-align: middle;"></i>
+                    {{ _('Dados Intermediários e Validação') }}
+                </span>
+                <i data-lucide="chevron-down" id="accordion-icon-traceability-files"></i>
+            </button>
+            <div id="traceability-files" class="accordion-content">
+                <ul class="traceability-list">
+                    {% for arquivo in arquivos_saida %}
+                    {% if '3_calculated_risks' not in arquivo and '4_execution_log' not in arquivo %}
+                    <li class="traceability-item">
+                        <a href="{{ url_for('main.download_arquivo', id_execucao=id_saida, nome_arquivo=arquivo) }}">
+                            <i data-lucide="database"></i>
+                            {{ arquivo }}
+                        </a>
+                        <a href="{{ url_for('main.download_arquivo', id_execucao=id_saida, nome_arquivo=arquivo) }}"
+                            class="action-icon-btn" title="{{ _('Baixar arquivo') }}">
+                            <i data-lucide="download"></i>
+                        </a>
+                    </li>
+                    {% endif %}
+                    {% endfor %}
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <!-- AÇÕES FINAIS -->
+    <div class="result-actions">
+        <a href="{{ url_for('main.download_todos', id_saida=id_saida) }}" class="submit-btn" style="margin: 0; background-color: var(--accent-hover); color: white;">
+            <i data-lucide="package"></i> {{ _('Pacote Completo (.zip)') }}
+        </a>
+        
+        <div class="primary-action-group">
+            <!-- Ação de Reinício (Secundária) -->
+            <div class="action-item">
+                <a href="{{ url_for('main.index') }}" class="submit-btn btn-reset" style="margin: 0;">
+                    <i data-lucide="rotate-ccw"></i> {{ _('Nova Análise') }}
+                </a>
+                <span class="action-subtext">{{ _('(Inicia do zero e solicita novos arquivos)') }}</span>
+            </div>
+
+            <!-- Ação de Iteração (Primária) -->
+            <div class="action-item">
+                <a href="{{ url_for('main.processar', id_execucao=id_entrada) }}" class="submit-btn btn-iterate" style="margin: 0;">
+                    <i data-lucide="sliders-horizontal"></i> {{ _('Ajustar Parâmetros') }}
+                </a>
+                <span class="action-subtext">{{ _('(Simula novamente com os arquivos atuais)') }}</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL DA GALERIA -->
+    <div id="galleryModal" class="gallery-modal">
+        <span class="close-modal" onclick="closeGallery()">&times;</span>
+        <div class="gallery-content">
+            <div class="main-image-container">
+                <button class="nav-btn" onclick="changeImage(-1)"><i data-lucide="chevron-left"></i></button>
+                <img id="galleryMainImage" src="" alt="Risk Chart">
+                <button class="nav-btn" onclick="changeImage(1)"><i data-lucide="chevron-right"></i></button>
+            </div>
+            <div class="image-title" id="galleryImageTitle"></div>
+            <div class="thumbnails-container">
+                {% for img in imagens_graficos %}
+                <img src="{{ url_for('main.serve_chart_image', id_saida=id_saida, filename=img) }}" class="thumbnail"
+                    data-filename="{{ img }}" data-index="{{ loop.index0 }}"
+                    onclick="selectImage(this.dataset.filename, parseInt(this.dataset.index))" alt="{{ img }}">
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <script id="chart-data" type="application/json">
+        {{ imagens_graficos | tojson }}
+    </script>
+
+    <script>
+        const chartImages = JSON.parse(document.getElementById('chart-data').textContent);
+        const idSaida = "{{ id_saida }}";
+        let currentIndex = 0;
+
+        function openGallery() {
+            if (chartImages.length === 0) return;
+            document.getElementById('galleryModal').style.display = 'block';
+            document.body.style.overflow = 'hidden';
+            selectImage(chartImages[0], 0);
+        }
+
+        function closeGallery() {
+            document.getElementById('galleryModal').style.display = 'none';
+            document.body.style.overflow = 'auto';
+        }
+
+        function changeImage(direction) {
+            let newIndex = currentIndex + direction;
+            if (newIndex < 0) newIndex = chartImages.length - 1;
+            if (newIndex >= chartImages.length) newIndex = 0;
+            selectImage(chartImages[newIndex], newIndex);
+        }
+
+        function selectImage(filename, index) {
+            currentIndex = index;
+            const url = "{{ url_for('main.serve_chart_image', id_saida='PLACEHOLDER_ID', filename='PLACEHOLDER_FILE') }}"
+                .replace('PLACEHOLDER_ID', idSaida)
+                .replace('PLACEHOLDER_FILE', filename);
+
+            document.getElementById('galleryMainImage').src = url;
+            document.getElementById('galleryImageTitle').innerText = filename;
+
+            const thumbs = document.querySelectorAll('.thumbnail');
+            thumbs.forEach((t, i) => {
+                if (i === index) t.classList.add('active');
+                else t.classList.remove('active');
+                if (i === index) {
+                    t.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+                }
+            });
+        }
+
+        document.addEventListener('keydown', function (event) {
+            if (document.getElementById('galleryModal').style.display === 'block') {
+                if (event.key === 'ArrowLeft') changeImage(-1);
+                if (event.key === 'ArrowRight') changeImage(1);
+                if (event.key === 'Escape') closeGallery();
+            }
+        });
+
+        function toggleAccordion(id) {
+            const content = document.getElementById(id);
+            const header = content.previousElementSibling;
+            const icon = document.getElementById('accordion-icon-' + id);
+
+            if (content.classList.contains('active')) {
+                content.classList.remove('active');
+                header.classList.remove('active-header');
+                icon.setAttribute('data-lucide', 'chevron-down');
+            } else {
+                content.classList.add('active');
+                header.classList.add('active-header');
+                icon.setAttribute('data-lucide', 'chevron-up');
+            }
+            if (window.lucide) {
+                window.lucide.createIcons();
+            }
+        }
+    </script>
+</div>
+{% endblock %}
