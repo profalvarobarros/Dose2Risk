@@ -11,6 +11,12 @@ import getpass
 import sys
 from dose2risk.core.validator import validate_risk_parameters
 from dose2risk.core.reporter import ValidationReporter
+from dose2risk.core.risk_aggregator import aggregate_results
+from dose2risk.core.exceptions import (
+    InvalidSexError,
+    RiskParameterValidationError,
+    EndpointMismatchError
+)
 
 
 class CalculadoraRisco:
@@ -157,60 +163,140 @@ class CalculadoraRisco:
             logging.error(f"Erro crítico no cálculo BEIR VII: {error}")
             return float('nan'), f"Erro de Execução: {error}"
 
-    def beir_v_risk(self, dose_Sv: float, age_exp: float, age_att: float, sex: str, beir_v_config: Dict[str, Any]) -> Tuple[float, str, Dict[str, Any]]:
+    def beir_v_risk(
+        self,
+        dose_Sv: float,
+        age_exp: float,
+        age_att: float,
+        sex: str,
+        beir_v_config: Dict[str, Any],
+        source_dose_field: str,
+    ) -> Tuple[Optional[float], str, Dict[str, Any]]:
         """
-        Calcula o Excesso de Risco Relativo (ERR) utilizando os modelos legados do Relatório BEIR V (1990).
-        
-        Aplicação:
-        ----------
-        Este método é automaticamente selecionado para doses absorvidas altas (>= 100 mSv) ou cenários
-        acidentais onde o modelo linear (LNT) do BEIR VII pode subestimar ou superestimar efeitos determinísticos 
-        ou quadráticos.
+        Calcula o Excesso de Risco Relativo (ERR) utilizando os modelos do Relatório BEIR V (1990).
 
-        Arquitetura Dinâmica:
-        ---------------------
-        Diferente do BEIR VII, o BEIR V não possui uma Equação Mestra Unificada. Ele define modelos matemáticos
-        distintos (Linear, Linear-Quadrático, Dependente do Tempo) para diferentes grupos de órgãos.
-        Nesta implementação v2.0, os coeficientes não são "hardcoded", mas injetados via arquivo de 
-        configuração JSON, garantindo flexibilidade e agnosticismo do código.
-
-        Parâmetros:
-        -----------
-        dose_Sv (float): Dose absorvida em Sieverts.
-        age_exp (float): Idade na exposição.
-        age_att (float): Idade atingida (no momento da avaliação de risco).
-        sex (str): Sexo do indivíduo ('male' ou 'female').
-        beir_v_config (dict): Dicionário contendo a configuração do modelo ('model_type') e seus parâmetros ('params').
-
-        Retorna:
-        --------
-        Tuple[float, str, dict]
-            - O valor numérico do ERR.
-            - A string da equação simbólica usada.
-            - Dicionário com parâmetros extras calculados ou utilizados (ex: coeficientes Alpha).
+        Suporta o modelo temporal de incidência de mama (breast_incidence_temporal) da Tabela 4E-4 do BEIR V,
+        com validação operacional estrita, 12 parâmetros semânticos, não aplicabilidade para homens (None)
+        e metadados padronizados em Sievert (Sv).
         """
         try:
+            model_type = beir_v_config.get('model_type', 'linear_other')
+            params = beir_v_config.get('params', {})
+            extra_params = {}
+
+            # -------------------------------------------------------------------------
+            # 1. MODELO TEMPORAL DE INCIDÊNCIA DE MAMA (BEIR V, Tabela 4E-4)
+            # -------------------------------------------------------------------------
+            if model_type == 'breast_incidence_temporal':
+                # 1. Validar Entradas Operacionais, Sexo e Origem da Dose
+                operational_values = {
+                    "dose_Sv": dose_Sv,
+                    "age_exp": age_exp,
+                    "age_att": age_att,
+                }
+                for name, val in operational_values.items():
+                    if isinstance(val, bool) or not isinstance(val, (int, float)):
+                        raise ValueError(f"{name} deve ser numérico")
+                    if not math.isfinite(val):
+                        raise ValueError(f"{name} deve ser finito")
+
+                if dose_Sv < 0:
+                    raise ValueError(f"Dose não pode ser negativa: {dose_Sv}")
+                if age_exp < 0 or age_att < age_exp:
+                    raise ValueError(f"Idades inválidas: exposição={age_exp}, atingida={age_att}")
+                if sex not in {"female", "male"}:
+                    raise InvalidSexError(f"Valor de sexo inválido: '{sex}'. Esperado 'female' ou 'male'.")
+                if source_dose_field != "breast":
+                    raise ValueError(f"breast_incidence_temporal exige dose proveniente do campo 'breast', recebido: '{source_dose_field}'")
+
+                # 2. Extração Estrita dos 12 Parâmetros
+                latency = params["latency"]
+                min_att_age = params["minimum_attained_age"]
+                constant = params["constant"]
+                coef_young = params["coef_young"]
+                threshold_young = params["threshold_young"]
+                coef_old = params["coef_old"]
+                threshold_old = params["threshold_old"]
+                coef_log_t = params["coef_log_t"]
+                t_ref = params["t_ref"]
+                coef_log_t_early = params["coef_log_t_early"]
+                t_ref_early = params["t_ref_early"]
+                t_threshold_early = params["t_threshold_early"]
+
+                # 3. Executar Validação Semântica dos Parâmetros
+                param_dict = {
+                    "latency": latency, "minimum_attained_age": min_att_age, "constant": constant,
+                    "coef_young": coef_young, "threshold_young": threshold_young, "coef_old": coef_old,
+                    "threshold_old": threshold_old, "coef_log_t": coef_log_t, "t_ref": t_ref,
+                    "coef_log_t_early": coef_log_t_early, "t_ref_early": t_ref_early, "t_threshold_early": t_threshold_early
+                }
+                for p_name, p_val in param_dict.items():
+                    if isinstance(p_val, bool) or not isinstance(p_val, (int, float)):
+                        raise RiskParameterValidationError(f"Parâmetro '{p_name}' deve ser numérico e não booleano.")
+                    if not math.isfinite(p_val):
+                        raise RiskParameterValidationError(f"Parâmetro '{p_name}' deve ser finito.")
+
+                if latency <= 0 or min_att_age <= 0 or t_ref <= 0 or t_ref_early <= 0:
+                    raise RiskParameterValidationError("Parâmetros de latência, idade mínima e referência devem ser maiores que zero.")
+                if threshold_young >= threshold_old:
+                    raise RiskParameterValidationError("threshold_young deve ser menor que threshold_old.")
+                if t_ref_early != t_threshold_early:
+                    raise RiskParameterValidationError(f"Regra de continuidade violada: t_ref_early ({t_ref_early}) != t_threshold_early ({t_threshold_early}).")
+
+                # 4. Construir Metadados Completos
+                metadata = {
+                    "model_type": "breast_incidence_temporal",
+                    "endpoint_type": "incidence",
+                    "latency": latency,
+                    "minimum_attained_age": min_att_age,
+                    "dose_value": dose_Sv,
+                    "dose_unit": "Sv",
+                    "dose_quantity": "equivalent_dose",
+                    "target_tissue": "breast",
+                    "source_dose_field": source_dose_field,
+                    "applicable": True,
+                }
+
+                # 5. Restrição por sexo masculino (Não Aplicável)
+                if sex == "male":
+                    metadata["applicable"] = False
+                    metadata["non_applicability_reason"] = "BEIR V breast incidence model was developed for females"
+                    return None, "Modelo não aplicável ao sexo masculino", metadata
+
+                # 6. Trava de Latência e Idade Atingida Mínima (Feminino)
+                t = age_att - age_exp
+                if t < latency or age_att < min_att_age:
+                    eq_symbolic = f"ERR = 0 (t={t:.1f}a < latência={latency}a ou idade_att={age_att:.1f}a < min={min_att_age}a)"
+                    return 0.0, eq_symbolic, metadata
+
+                # 7. Cálculo de BZ e ERR
+                BZ = constant
+                if age_exp < threshold_young:
+                    BZ += coef_young
+                if age_exp >= threshold_old:
+                    BZ += coef_old
+                BZ += coef_log_t * math.log(t / t_ref)
+                if t < t_threshold_early:
+                    BZ += coef_log_t_early * math.log(t / t_ref_early)
+
+                result = dose_Sv * math.exp(BZ)
+                metadata["BZ"] = round(BZ, 6)
+                metadata["exp_BZ"] = round(math.exp(BZ), 6)
+                eq_symbolic = f"ERR = {dose_Sv:.6f} * exp({BZ:.6f})"
+                return result, eq_symbolic, metadata
+
             D = dose_Sv
             t = age_att - age_exp
             
             # Verificação de segurança temporal
             if t < 0: 
                 return 0.0, "ERR = 0 (Tempo de projeção negativo)", {}
-            
-            # Extração da estratégia de modelo do JSON
-            model_type = beir_v_config.get('model_type', 'linear_other')
-            params = beir_v_config.get('params', {})
-            extra_params = {}
 
             eq_symbolic = ""
             result = 0.0
 
             # -------------------------------------------------------------------------
-            # 1. LEUCEMIA (Modelo Linear-Quadrático com Janelas Temporais)
-            # -------------------------------------------------------------------------
-            # O modelo de leucemia do BEIR V é altamente sensível ao tempo decorrido
-            # desde a exposição, com coeficientes que mudam abruptamente em janelas
-            # de 15, 25 e 30 anos.
+            # 2. LEUCEMIA (Modelo Linear-Quadrático com Janelas Temporais)
             # -------------------------------------------------------------------------
             if model_type == 'leukemia_lq':
                 ALPHA2 = params.get('alpha2', 0.243)
@@ -218,22 +304,15 @@ class CalculadoraRisco:
                 extra_params['ALPHA2'] = ALPHA2
                 extra_params['ALPHA3'] = ALPHA3
                 
-                # ---------------------------------------------------------------------
-                # Implementação Genérica Baseada em Configuração (JSON)
-                # ---------------------------------------------------------------------
-                # 'time_windows' definida no arquivo de parâmetros.
-                # ---------------------------------------------------------------------
                 time_windows = params.get('time_windows', [])
-                beta = -999.0 # Valor padrão (risco nulo/janela excedida)
+                beta = -999.0
 
-                # 1. Seleciona o bloco de regras baseado na Idade de Exposição
                 selected_block = None
                 for block in time_windows:
                     if age_exp <= block.get('max_age_exposure', 999):
                         selected_block = block
                         break
                 
-                # 2. Se encontrou um bloco aplicável, verifica o Tempo Decorrido (t) dentro das janelas
                 if selected_block:
                     beta = selected_block.get('fallback_beta', -999.0)
                     for interval in selected_block.get('intervals', []):
@@ -241,8 +320,6 @@ class CalculadoraRisco:
                             beta = interval['beta']
                             break
                 
-                # Caso de fallback para compatibilidade se o JSON antigo for usado (Hardcoded Backup)
-                # Pode ser removido futuramente se garantirmos migração total do JSON
                 if not time_windows:
                    if age_exp <= 20:
                         if t <= 15: beta = 4.885
@@ -253,25 +330,19 @@ class CalculadoraRisco:
                         elif t <= 30: beta = 1.638
                         else: beta = -999.0
                 
-                # Registro do coeficiente temporal calculado para auditoria
                 extra_params['Internal_Beta_V'] = beta
                 
-                # Verificação se caiu fora da janela de risco
                 if beta == -999.0:
                     result = 0.0
                     eq_symbolic = "ERR = 0 (Janela de tempo de risco para Leucemia excedida)"
                 else:
-                    # Inserimos o valor de beta na string da equação para facilitar validação visual
                     eq_symbolic = f"ERR = ({ALPHA2:.3f} * dose_Sv + {ALPHA3:.3f} * dose_Sv^2) * exp({beta:.3f})"
                     term_quad = (ALPHA2 * D + ALPHA3 * D**2)
                     term_exp = math.exp(beta)
                     result = term_quad * term_exp
 
             # -------------------------------------------------------------------------
-            # 2. MAMA (Câncer de Mama - Modelo Dependente da Idade)
-            # -------------------------------------------------------------------------
-            # Este modelo se aplica exclusivamente ao sexo feminino e varia o coeficiente
-            # de risco baseando-se em faixas etárias na exposição (<15, <25, <35, etc).
+            # 3. MAMA (Modelo Legado Dependente da Idade)
             # -------------------------------------------------------------------------
             elif model_type == 'breast_age_dependent':
                 if sex != 'female': 
@@ -281,27 +352,17 @@ class CalculadoraRisco:
                     brackets = params.get('age_brackets', [])
                     coef = params.get('default_coef', 0.1)
                     
-                    # Seleção do coeficiente apropriado para a faixa etária
                     for b in brackets:
                         if age_exp < b['max_age']:
                             coef = b['coef']
                             break
                     
                     extra_params['Internal_Coef_V'] = coef
-
-                    # Fator 2.0: Converte o coeficiente de risco relativo (ERR/Gy) publicado
-                    # na BEIR V Table 4-2 (expresso por 100 rad = 1 Gy) para a escala
-                    # dose-resposta linear utilizada neste motor de cálculo.
-                    # Referência: NAS/NRC, "Health Effects of Exposure to Low Levels of
-                    # Ionizing Radiation: BEIR V", 1990, Tabela 4-2.
-                    eq_symbolic = f"ERR = {coef} * 2.0 * dose_Sv" 
-                    result = coef * 2.0 * D
+                    eq_symbolic = f"ERR = {coef} * dose_Sv" 
+                    result = coef * D
 
             # -------------------------------------------------------------------------
-            # 3. TIREOIDE (Alta Sensibilidade Infantil)
-            # -------------------------------------------------------------------------
-            # O risco para tireoide é drasticamente maior para exposições na infância/adolescência.
-            # O modelo aplica um 'threshold' (limiar) de idade para trocar o coeficiente.
+            # 4. TIREOIDE (Alta Sensibilidade Infantil)
             # -------------------------------------------------------------------------
             elif model_type == 'thyroid_age_dependent':
                 threshold = params.get('threshold_age', 18)
@@ -315,10 +376,7 @@ class CalculadoraRisco:
                 result = coef * D
 
             # -------------------------------------------------------------------------
-            # 4. MODELOS LINEARES GERAIS (Digestivo, Respiratório, Outros)
-            # -------------------------------------------------------------------------
-            # Para a maioria dos órgãos sólidos no BEIR V, assume-se uma relação linear simples,
-            # sem complexidade temporal ou quadratica, diferenciando-se apenas pelo sexo.
+            # 5. MODELOS LINEARES GERAIS (Digestivo, Respiratório, Outros)
             # -------------------------------------------------------------------------
             elif model_type in ['linear', 'linear_digestive', 'linear_other']:
                 raw_coef = params.get('coef')
@@ -335,12 +393,13 @@ class CalculadoraRisco:
                 result = coef * D
 
             else:
-                 # Tratamento de erro para tipos de modelo desconhecidos
                  result = 0.0
                  eq_symbolic = f"Modelo Desconhecido ou Não Implementado ({model_type})"
 
             return result, eq_symbolic, extra_params
 
+        except (InvalidSexError, RiskParameterValidationError, ValueError, KeyError):
+            raise
         except Exception as e:
             logging.error(f"Exceção no cálculo BEIR V para o modelo {model_type}: {e}")
             return float('nan'), f"Erro Interno: {e}", {}
@@ -586,6 +645,9 @@ class CalculadoraRisco:
 
                         # Cálculo por Cenário
                         for cen in scenarios:
+                            # Reinicialização estrita de metadados por cenário
+                            scenario_extra_params = {'ALPHA2': "N/A", 'ALPHA3': "N/A"}
+
                             dose_Sv = float(row.get(cen, 0.0))
                             if pd.isna(dose_Sv): dose_Sv = 0.0
                             
@@ -610,35 +672,9 @@ class CalculadoraRisco:
                                 }
                                 logging.warning(f"CALC_LOG: {json.dumps(log_details, ensure_ascii=False)}")
 
-                            elif math.isnan(beta):
-                                err_val = "N/A" # String para indicar dado ausente no CSV
-                                model_name = "N/A"
-                                used_err_eq = "Coeficiente Inexistente para o Sexo"
-
-                                # ---------------------------------------------------------------------
-                                # AUDIT LOG para Casos Ignorados (N/A)
-                                # ---------------------------------------------------------------------
-                                # Essencial para rastreabilidade: documenta explicitamente por que o cálculo
-                                # foi pulado (ex: câncer de mama em homens, próstata em mulheres).
-                                # ---------------------------------------------------------------------
-                                log_details = {
-                                    "Row_ID": row_id_safe,
-                                    "Context": f"{sex}|{organ}|{cen}",
-                                    "Status": "SKIPPED",
-                                    "Reason": "Modelo biológico não aplicável para este sexo (Coeficiente Beta = NaN)",
-                                    "Result_ERR": "N/A"
-                                }
-                                # Loga como INFO mas com status SKIPPED claro no JSON
-                                logging.warning(f"CALC_LOG: {json.dumps(log_details, ensure_ascii=False)}")
-
                             else:
                                 # ---------------------------------------------------------------------
                                 # Lógica de Seleção Híbrida de Modelo (High Dose vs Low Dose)
-                                # ---------------------------------------------------------------------
-                                # O limiar de 100 mSv (0.1 Sv) é um consenso comum em proteção radiológica.
-                                # Abaixo deste valor, predominam os efeitos estocásticos modelados pelo BEIR VII
-                                # com fator de redução (DDREF). Acima, aproxima-se de regimes determinísticos
-                                # ou lineares-quadráticos puros do BEIR V.
                                 # ---------------------------------------------------------------------
                                 if self.model == 'auto':
                                     limit_mSv = 100
@@ -649,42 +685,52 @@ class CalculadoraRisco:
                                 
                                 # Define o nome do modelo usado
                                 if modelo == 'vii':
-                                    model_name = "BEIR_VII"
-                                    err_val, eq_s = self.beir_vii_risk(
-                                        beta=beta, gamma=gamma, eta=eta, dose_Sv=dose_Sv, 
-                                        age_exp=self.exposure_age, age_att=self.current_age, 
-                                        model_type=model_type, latency=latency, ddref=ddref, 
-                                        beta_M=beta_M, beta_F=beta_F, theta=theta, delta=delta, 
-                                        phi=phi, e_star=e_star, organ=organ,
-                                        scenario=cen, sex=sex
-                                    )
-                                    row_extra_params['ALPHA2'] = "N/A"
-                                    row_extra_params['ALPHA3'] = "N/A"
+                                    if math.isnan(beta):
+                                        err_val = None
+                                        model_name = "BEIR_VII"
+                                        eq_s = "Modelo biológico não aplicável para este sexo"
+                                        log_details = {
+                                            "Row_ID": row_id_safe,
+                                            "Context": f"{sex}|{organ}|{cen}",
+                                            "Status": "SKIPPED",
+                                            "Reason": "Modelo biológico não aplicável para este sexo (Coeficiente Beta = NaN)",
+                                            "Result_ERR": None
+                                        }
+                                        logging.warning(f"CALC_LOG: {json.dumps(log_details, ensure_ascii=False)}")
+                                    else:
+                                        model_name = "BEIR_VII"
+                                        err_val, eq_s = self.beir_vii_risk(
+                                            beta=beta, gamma=gamma, eta=eta, dose_Sv=dose_Sv, 
+                                            age_exp=self.exposure_age, age_att=self.current_age, 
+                                            model_type=model_type, latency=latency, ddref=ddref, 
+                                            beta_M=beta_M, beta_F=beta_F, theta=theta, delta=delta, 
+                                            phi=phi, e_star=e_star, organ=organ,
+                                            scenario=cen, sex=sex
+                                        )
+                                        scenario_extra_params['ALPHA2'] = "N/A"
+                                        scenario_extra_params['ALPHA3'] = "N/A"
                                 else:
                                     model_name = "BEIR_V"
                                     # Passamos o config do BEIR V direto
                                     err_val, eq_s, extras = self.beir_v_risk(
                                         dose_Sv=dose_Sv, age_exp=self.exposure_age, 
                                         age_att=self.current_age, sex=sex,
-                                        beir_v_config=v_conf
+                                        beir_v_config=v_conf,
+                                        source_dose_field=organ
                                     )
                                     if extras:
-                                        row_extra_params.update(extras)
+                                        scenario_extra_params.update(extras)
                                 
                                 used_models_set.add(model_name)
                                 used_err_eqs_set.add(eq_s)
 
-                                # Logging Inteligente:
-                                # Registra um log de auditoria detalhado para cada célula calculada.
-                                # Isso permite rastrear exatamente por que um valor de risco foi gerado,
-                                # inspecionando as variáveis intermediárias que não vão para o CSV final.
                                 log_details = {
                                     "Row_ID": row_id_safe,
                                     "Context": f"{sex}|{organ}|{cen}",
-                                    "Dose_Sv": f"{dose_Sv:.4e}",
-                                    "Dose_mSv": f"{dose_Sv*1000:.2f}",
+                                    "Dose_Sv": dose_Sv,
+                                    "Dose_mSv": dose_Sv * 1000.0,
                                     "Model": model_name,
-                                    "Result_ERR": f"{err_val:.4e}" if isinstance(err_val, float) else str(err_val),
+                                    "Result_ERR": err_val,
                                     "Equation": eq_s,
                                     "Params": {}
                                 }
@@ -703,9 +749,7 @@ class CalculadoraRisco:
                                         "E_Start": f"{e_star:.2f}"
                                     }
                                 else: # Modelo BEIR V
-                                    log_details["Params"] = extras
-                                    # Detalhes internos (Coef/Beta) já foram populados pelo método beir_v_risk,
-                                    # garantindo transparência total no log.
+                                    log_details["Params"] = scenario_extra_params
 
                                 logging.info(f"CALC_LOG: {json.dumps(log_details, ensure_ascii=False)}")
 
@@ -713,16 +757,33 @@ class CalculadoraRisco:
                             res_row[f"dose_Sv_{cen}"] = dose_Sv
                             res_row[f"model_{cen}"] = model_name
                             
-                            if isinstance(err_val, str) and err_val == "N/A":
-                                res_row[f'ERR_{cen}'] = "N/A"
-                                # Para efeito de supressão, N/A já foi contado se foi por high dose
+                            if err_val is None or (isinstance(err_val, str) and err_val in ("N/A", "None")):
+                                res_row[f'ERR_{cen}'] = None
                             else:
-                                res_row[f'ERR_{cen}'] = f"{err_val:.2e}"
+                                res_row[f'ERR_{cen}'] = err_val
+
+                            # Isolamento de metadados por cenário
+                            if model_name == "BEIR_V" or (scenario_extra_params.get('model_type') and scenario_extra_params.get('model_type') != model_type):
+                                res_row[f'model_type_{cen}'] = scenario_extra_params.get('model_type', v_conf.get('model_type', 'BEIR_V'))
+                                res_row[f'latency_{cen}'] = scenario_extra_params.get('latency', v_conf.get('params', {}).get('latency', 'N/A'))
+                                res_row[f'endpoint_type_{cen}'] = scenario_extra_params.get('endpoint_type', v_conf.get('endpoint_type', 'incidence'))
+                                res_row[f'minimum_attained_age_{cen}'] = scenario_extra_params.get('minimum_attained_age', v_conf.get('params', {}).get('minimum_attained_age', 'N/A'))
+                            else:
+                                res_row[f'model_type_{cen}'] = model_type
+                                res_row[f'latency_{cen}'] = latency
+                                res_row[f'endpoint_type_{cen}'] = "incidence"
+                                res_row[f'minimum_attained_age_{cen}'] = "N/A"
+
+                            is_app_cen = scenario_extra_params.get('applicable', True if err_val is not None else False)
+                            res_row[f'applicable_{cen}'] = is_app_cen
+                            res_row[f'non_applicability_reason_{cen}'] = scenario_extra_params.get(
+                                'non_applicability_reason',
+                                "N/A" if is_app_cen else "Modelo não aplicável para este cenário"
+                            )
+
+                            row_extra_params.update(scenario_extra_params)
 
                         # Consolidação das Equações Usadas
-                        # Como cada cenário (coluna de dose) pode ter usado um modelo diferente (V ou VII) dependendo da magnitude da dose,
-                        # agregamos todas as equações simbólicas únicas usadas nesta linha (órgão) para referência no CSV.
-                        # Se houver mistura de modelos, ambas as equações aparecerão separadas por pipe "|".
                         res_row['used_ERR_eq'] = " | ".join(sorted(list(used_err_eqs_set))) if used_err_eqs_set else "N/A"
                         
                         # Lógica de N/A para parâmetros
@@ -730,8 +791,23 @@ class CalculadoraRisco:
                         
                         res_row['hotspot_organ'] = organ
                         res_row['beir_VII_organ_equivalence'] = organ_beir
-                        res_row['model_type'] = model_type
-                        res_row['latency'] = latency
+                        
+                        first_cen = scenarios[0]
+                        res_row['model_type'] = res_row.get(f'model_type_{first_cen}', model_type)
+                        res_row['latency'] = res_row.get(f'latency_{first_cen}', latency)
+                        res_row['endpoint_type'] = res_row.get(f'endpoint_type_{first_cen}', "incidence")
+                        res_row['minimum_attained_age'] = res_row.get(f'minimum_attained_age_{first_cen}', "N/A")
+                        
+                        res_row['dose_unit'] = row_extra_params.get('dose_unit', 'Sv')
+                        res_row['dose_quantity'] = row_extra_params.get('dose_quantity', 'equivalent_dose')
+                        res_row['target_tissue'] = organ
+                        res_row['source_dose_field'] = organ
+                        is_app = res_row.get(f'applicable_{first_cen}', True)
+                        res_row['applicable'] = is_app
+                        res_row['non_applicability_reason'] = res_row.get(
+                            f'non_applicability_reason_{first_cen}',
+                            "N/A" if is_app else "Modelo não aplicável para este cenário"
+                        )
                         
                         res_row['ddref'] = ddref if not is_leukemia_vii else "N/A"
                         res_row['gamma'] = gamma
@@ -744,16 +820,40 @@ class CalculadoraRisco:
                         res_row['delta'] = delta if is_leukemia_vii else "N/A"
                         res_row['phi'] = phi if is_leukemia_vii else "N/A"
                         
-                        res_row['ALPHA2'] = row_extra_params['ALPHA2']
-                        res_row['ALPHA3'] = row_extra_params['ALPHA3']
+                        res_row['ALPHA2'] = row_extra_params.get('ALPHA2', "N/A")
+                        res_row['ALPHA3'] = row_extra_params.get('ALPHA3', "N/A")
 
                         final_rows.append(res_row)
 
-                # Criar DataFrame
+                # Executar Validação e Agregação de Riscos separada por (Cenário, Sexo)
+                for cen in scenarios:
+                    for sex_code in ['M', 'F']:
+                        sex_name = 'male' if sex_code == 'M' else 'female'
+                        linhas_sexo = [r for r in final_rows if r.get('sex') == sex_name]
+                        scenario_eval_list = []
+                        for r in linhas_sexo:
+                            is_app = r.get(f"applicable_{cen}", True)
+                            val = r.get(f"ERR_{cen}")
+                            if is_app is True and isinstance(val, (int, float)) and not math.isnan(val):
+                                scenario_eval_list.append({
+                                    "endpoint_type": r.get(f"endpoint_type_{cen}", r.get("endpoint_type", "incidence")),
+                                    "value": val,
+                                    "applicable": True,
+                                    "target_tissue": r.get("target_tissue") or r.get("hotspot_organ")
+                                })
+                        cri_val = aggregate_results(scenario_eval_list) if scenario_eval_list else 0.0
+                        for r in linhas_sexo:
+                            r[f"aggregated_CRI_{cen}"] = cri_val
+
+                # Criar DataFrame final e guardar final_rows para auditoria/inspeção
+                self.final_rows = final_rows
                 df_final = pd.DataFrame(final_rows)
-                
-                # Definição Dinâmica de Colunas baseada nos Filtros
-                cols = ['row_id', 'sex', 'age_at_exposure', 'attained_age', 'hotspot_organ', 'beir_VII_organ_equivalence']
+
+                # Definição Dinâmica de Colunas baseada nos Filtros (Estrutura Legada)
+                cols = [
+                    'row_id', 'sex', 'age_at_exposure', 'attained_age',
+                    'hotspot_organ', 'beir_VII_organ_equivalence'
+                ]
                 
                 # Lista de cenários a serem removidos (Supressão 4Sv)
                 scenarios_to_suppress = []
@@ -773,32 +873,14 @@ class CalculadoraRisco:
                     cols.append(f"model_{cen}")
                     
                     if 'ERR' in selected_models:
-                         cols.append(f"ERR_{cen}")
+                        cols.append(f"ERR_{cen}")
                 
-                # Extensão final de colunas (se houver metadados adicionais futuros)
-                # Nota: Detalhes finos de parâmetros foram removidos do CSV para evitar poluição visual,
-                # mantendo-os acessíveis via Log de Auditoria (.log)
-                
-                # Filtrar colunas existentes (necessário pois dynamic cols podem não estar no df se logic falhar)
-                # Porém df_final tem tudo que foi colocado em res_row.
-                # Precisamos garantir que df_final tenha as chaves.
-                # As chaves foram inseridas: dose_Sv_{cen}, model_{cen}, ERR_{cen}.
-                # O to_csv abaixo vai respeitar 'cols'.
-                
-                # Verificação se df_final não está vazio
                 if df_final.empty:
-                     # Cria df vazio com as colunas esperadas para não quebrar contrato?
                      df_final = pd.DataFrame(columns=cols)
-                
-                existing_cols = [c for c in cols if c in df_final.columns or c in cols] # Mantém cols mesmo que vazias?
-                # Ajuste: df_final pode ter rows com chaves extras que não queremos,
-                # ou pode não ter chaves se o filtro as removeu?
-                # O 'res_row' populou tudo. O 'cols' define o que sai.
-                # O df_final criado a partir de list dicts tem todas chaves.
                 
                 df_final = df_final[[c for c in cols if c in df_final.columns]]
 
-                df_final.to_csv(out_csv, sep=';', index=False, decimal='.', float_format='%.2e')
+                df_final.to_csv(out_csv, sep=';', index=False, decimal='.')
                 
                 # ---------------------------------------------------------------------
                 # GERAÇÃO DE GRÁFICOS (Vis)

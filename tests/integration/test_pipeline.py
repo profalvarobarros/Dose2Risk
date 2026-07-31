@@ -22,6 +22,7 @@ class TestRiskIntegration:
                     },
                     "beir_v": {
                         "model_type": "linear_other",
+                        "endpoint_type": "incidence",
                         "params": {"coef": 0.6}
                     }
                 }
@@ -75,18 +76,25 @@ class TestRiskIntegration:
         # Read result
         result_df = pd.read_csv(os.path.join(output_folder, csv_files[0]), delimiter=';')
         
-        # Filter for Lung results
-        # We expect rows for male/female and columns for each distance
-        
-        # Validate High Dose (0.03 km = 1.0 Sv) -> BEIR V
-        # Config BEIR V Linear Lung: coef * Dose.
-        # Male Coef? JSON has 'coef': 0.6 (Single value).
-        # So ERR = 0.6 * 1.0 = 0.6
-        
-        # Validate Low Dose (50 km = 0.001 Sv) -> BEIR VII
-        # Config BEIR VII: beta=0.5, ddref=1.5.
-        # ERR = (0.5 * 0.001) / 1.5 = 0.000333...
-        
-        # Verify if Model Name is logged in '4_execution_log'? 
-        # Or check values in CSV (Results are usually ERR).
-        pass 
+        # Validar que o CSV segue estritamente a estrutura legada
+        cenarios_esperados = ["0.03 km", "50.0 km"]
+        for cen in cenarios_esperados:
+            assert f"dose_Sv_{cen}" in result_df.columns, f"Coluna dose_Sv_{cen} ausente no CSV final"
+            assert f"model_{cen}" in result_df.columns, f"Coluna model_{cen} ausente no CSV final"
+            assert f"ERR_{cen}" in result_df.columns, f"Coluna ERR_{cen} ausente no CSV final"
+            
+            # Garantir que colunas de metadados NÃO poluem o CSV final
+            assert f"aggregated_CRI_{cen}" not in result_df.columns
+            assert f"model_type_{cen}" not in result_df.columns
+            assert f"endpoint_type_{cen}" not in result_df.columns
+            assert f"applicable_{cen}" not in result_df.columns
+            assert f"latency_{cen}" not in result_df.columns
+            assert f"minimum_attained_age_{cen}" not in result_df.columns
+            assert f"non_applicability_reason_{cen}" not in result_df.columns
+
+        # Validar que o arquivo de log de execução contém os logs detalhados (CALC_LOG)
+        log_files = [f for f in generated_files if f.endswith('.log')]
+        assert len(log_files) > 0, "Arquivo de log de execução não gerado"
+        with open(os.path.join(output_folder, log_files[0]), 'r', encoding='utf-8') as lf:
+            log_content = lf.read()
+            assert "CALC_LOG" in log_content 

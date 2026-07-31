@@ -108,10 +108,12 @@ O sistema é organizado nos seguintes módulos Python:
         *   Filtro de Órgãos (Seleção granular)
         *   Trava de Segurança (> 4 Sv)
     *   Inputs do Usuário: Idade na Exposição, Idade Atual
-*   **Lógica de Decisão:** Para cada célula da matriz (Órgão, Cenário), o sistema verifica a dose absorvida ($D$).
-    *   Se $D < 0.1$ Sv: Aplica equações do BEIR VII (LNT)
+*   **Lógica de Decisão Híbrida (BEIR V / BEIR VII):** Para cada célula da matriz (Órgão, Cenário), o sistema verifica a dose absorvida ($D$).
+    *   Se $D < 0.1$ Sv: Aplica equações do BEIR VII (LNT/Linear)
     *   Se $D \ge 0.1$ Sv: Aplica equações do BEIR V (Linear-Quadrático/Outros)
-*   **Artefato Gerado:** `3_calculated_risks_ERR_LAR_ee<idade>_ea<idade>_<timestamp>.csv`
+*   **Isolamento de Metadados por Cenário:** Cada iteração de cenário inicializa seu próprio dicionário de parâmetros (`scenario_extra_params`), impedindo vazamento de parâmetros (ex: coeficientes do BEIR V de mama/leucemia não poluem metadados do BEIR VII).
+*   **Agregação de CRI por (Cenário, Sexo):** O Índice de Risco Cumprido (CRI) é avaliado e agregado de forma completamente independente para o sexo masculino e para o sexo feminino em cada cenário de exposição.
+*   **Artefato Gerado:** `3_calculated_risks_ERR_ee<idade>_ea<idade>_<timestamp>.csv`
 
 ### 6. Estágio de Visualização (Visualization Layer)
 *   **Processo:** O módulo `RiskChartGenerator` consome o DataFrame final de riscos.
@@ -124,9 +126,9 @@ O sistema é organizado nos seguintes módulos Python:
 *   **Interface Web:** Galeria interativa com modal (Lightbox) para navegação entre gráficos
 
 ### 7. Estágio de Auditoria (Auditing Layer)
-*   **Processo:** Dois módulos trabalham em paralelo:
-    1.  **ValidationReporter:** Gera relatório HTML com estatísticas da execução
-    2.  **AuditorConformidadeBeir:** Recalcula valores para verificação de conformidade
+*   **Processo:** Módulos que atuam na verificação e rastreabilidade:
+    1.  **ValidationReporter:** Gera relatório HTML com estatísticas da execução.
+    2.  **AuditorConformidadeBeir (Auditoria Sombra):** Valida a integridade estrita dos 12 parâmetros obrigatórios do modelo antes de verificar a aplicabilidade por sexo.
 *   **Artefatos Gerados:**
     *   `5_validation_report_<timestamp>.html`
     *   `6_audit_report_<timestamp>.md`
@@ -135,8 +137,8 @@ O sistema é organizado nos seguintes módulos Python:
 *   **Arquivos Gerados:**
     *   `1_hotspot_extract_...csv`: Dados brutos extraídos
     *   `2_hotspot_transpose_...csv`: Matriz transposta
-    *   `3_calculated_risks_ERR_LAR_...csv`: Resultados de risco
-    *   `4_execution_log_...log`: Log de auditoria JSON
+    *   `3_calculated_risks_ERR_...csv`: Resultados de risco no **formato padrão legado limpo** (`row_id;sex;age_at_exposure;attained_age;hotspot_organ;beir_VII_organ_equivalence;dose_Sv_...;model_...;ERR_...`).
+    *   `4_execution_log_...log`: Log de auditoria JSON estruturado contendo a rastreabilidade total de parâmetros (`CALC_LOG`), metadados de encerramento (`METADATA_footer`), causas de não-aplicabilidade e valor do CRI.
     *   `5_validation_report_...html`: Relatório visual HTML
     *   `charts/*.png`: Coleção de gráficos de risco por órgão
 *   **Rastreabilidade:** O arquivo de Log registra cada passo da execução, modelo escolhido para cada célula e eventuais exceções matemáticas.

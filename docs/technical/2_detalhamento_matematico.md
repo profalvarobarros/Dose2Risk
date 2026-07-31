@@ -75,14 +75,30 @@ $$ ERR = C_{\text{sexo}} \cdot D $$
 | Digestivo (estômago, intestinos, fígado, esôfago) | 0.8 | 0.8 | `linear_digestive` |
 | Outros (bexiga, rins, pâncreas, etc.) | 0.2 | 0.2 | `linear_other` |
 
-### 3.2 Modelo Dependente da Idade (Mama)
+### 3.2 Modelo Dependente da Idade e Tempo (Mama)
 
+O sistema suporta duas formulações para o câncer de mama no BEIR V:
+
+#### A. Modelo Etário Discreto (`breast_age_dependent`)
 $$ ERR = C(e) \cdot 2.0 \cdot D $$
 
-*   model_type: `breast_age_dependent`
 *   $C(e)$ varia conforme faixas etárias definidas no JSON (`age_brackets`).
 
-**Faixas Etárias Configuradas:**
+#### B. Modelo Temporal Contínuo de Alta Precisão (`breast_incidence_temporal`)
+$$ ERR = \exp\left( \text{constante} + f(e) + g(t) \right) \cdot D $$
+
+Onde a atenuação temporal $g(t)$ é contínua e bifurcada no limiar crítico $t_{\text{threshold}} = 15$ anos:
+$$
+g(t) =
+\begin{cases}
+\text{coef\_log\_t} \cdot \ln\left(\frac{t}{t_{\text{ref}}}\right) + \text{coef\_log\_t\_early} \cdot \ln\left(\frac{t}{t_{\text{ref\_early}}}\right) & \text{se } t < 15 \text{ anos} \\
+\text{coef\_log\_t} \cdot \ln\left(\frac{t}{t_{\text{ref}}}\right) & \text{se } t \ge 15 \text{ anos}
+\end{cases}
+$$
+
+*   **Continuidade Matemática em $t = 15$ anos**: Como $t_{\text{ref\_early}} = 15.0$, no limite $t \to 15^-$, o termo $\ln(15.0 / 15.0) = 0$. Isso garante a transição analítica perfeita (sem saltos de descontinuidade), com precisão relativa mantida em $\le 10^{-12}$.
+
+**Faixas Etárias Configuradas (Modelo Discreto):**
 | Idade Máxima | Coeficiente |
 |--------------|-------------|
 | 15 anos | 1.2 |

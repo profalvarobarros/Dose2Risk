@@ -58,7 +58,8 @@
                             "fallback_beta": -999.0
                         }
                     ]
-                }
+                },
+                "endpoint_type": "incidence"
             }
         },
         "lung": {
@@ -84,7 +85,8 @@
                         "M": 0.3,
                         "F": 0.6
                     }
-                }
+                },
+                "endpoint_type": "incidence"
             }
         },
         "breast": {
@@ -104,27 +106,21 @@
                 }
             },
             "beir_v": {
-                "model_type": "breast_age_dependent",
+                "model_type": "breast_incidence_temporal",
+                "endpoint_type": "incidence",
                 "params": {
-                    "age_brackets": [
-                        {
-                            "max_age": 15,
-                            "coef": 1.2
-                        },
-                        {
-                            "max_age": 25,
-                            "coef": 1.1
-                        },
-                        {
-                            "max_age": 35,
-                            "coef": 0.6
-                        },
-                        {
-                            "max_age": 45,
-                            "coef": 0.3
-                        }
-                    ],
-                    "default_coef": 0.1
+                    "latency": 10,
+                    "minimum_attained_age": 25,
+                    "constant": -0.73,
+                    "coef_young": 1.49,
+                    "threshold_young": 20,
+                    "coef_old": -0.9,
+                    "threshold_old": 40,
+                    "coef_log_t": -1.28,
+                    "t_ref": 30,
+                    "coef_log_t_early": 6.67,
+                    "t_ref_early": 15,
+                    "t_threshold_early": 15
                 }
             }
         },
@@ -150,7 +146,8 @@
                     "threshold_age": 18,
                     "coef_young": 7.5,
                     "coef_adult": 0.5
-                }
+                },
+                "endpoint_type": "incidence"
             }
         },
         "stomach_wall": {
@@ -173,7 +170,8 @@
                 "model_type": "linear_digestive",
                 "params": {
                     "coef": 0.8
-                }
+                },
+                "endpoint_type": "incidence"
             }
         },
         "lli_wall": {
@@ -196,7 +194,8 @@
                 "model_type": "linear_digestive",
                 "params": {
                     "coef": 0.8
-                }
+                },
+                "endpoint_type": "incidence"
             }
         },
         "uli_wall": {
@@ -219,7 +218,8 @@
                 "model_type": "linear_digestive",
                 "params": {
                     "coef": 0.8
-                }
+                },
+                "endpoint_type": "incidence"
             }
         },
         "si_wall": {
@@ -242,7 +242,8 @@
                 "model_type": "linear_digestive",
                 "params": {
                     "coef": 0.8
-                }
+                },
+                "endpoint_type": "incidence"
             }
         },
         "liver": {
@@ -265,7 +266,8 @@
                 "model_type": "linear_digestive",
                 "params": {
                     "coef": 0.8
-                }
+                },
+                "endpoint_type": "incidence"
             }
         },
         "esophagus": {
@@ -288,7 +290,8 @@
                 "model_type": "linear_digestive",
                 "params": {
                     "coef": 0.8
-                }
+                },
+                "endpoint_type": "incidence"
             }
         },
         "bladder_wall": {
@@ -311,7 +314,8 @@
                 "model_type": "linear_other",
                 "params": {
                     "coef": 0.2
-                }
+                },
+                "endpoint_type": "incidence"
             }
         },
         "ovaries": {
@@ -334,7 +338,8 @@
                 "model_type": "linear_other",
                 "params": {
                     "coef": 0.2
-                }
+                },
+                "endpoint_type": "incidence"
             }
         },
         "uterus": {
@@ -357,7 +362,8 @@
                 "model_type": "linear_other",
                 "params": {
                     "coef": 0.2
-                }
+                },
+                "endpoint_type": "incidence"
             }
         },
         "testes": {
@@ -380,7 +386,8 @@
                 "model_type": "linear_other",
                 "params": {
                     "coef": 0.2
-                }
+                },
+                "endpoint_type": "incidence"
             }
         },
         "kidneys": {
@@ -403,7 +410,8 @@
                 "model_type": "linear_other",
                 "params": {
                     "coef": 0.2
-                }
+                },
+                "endpoint_type": "incidence"
             }
         },
         "pancreas": {
@@ -426,7 +434,8 @@
                 "model_type": "linear_other",
                 "params": {
                     "coef": 0.2
-                }
+                },
+                "endpoint_type": "incidence"
             }
         },
         "spleen": {
@@ -449,7 +458,8 @@
                 "model_type": "linear_other",
                 "params": {
                     "coef": 0.2
-                }
+                },
+                "endpoint_type": "incidence"
             }
         },
         "skin": {
@@ -472,7 +482,8 @@
                 "model_type": "linear_other",
                 "params": {
                     "coef": 0.2
-                }
+                },
+                "endpoint_type": "incidence"
             }
         },
         "muscle": {
@@ -495,7 +506,8 @@
                 "model_type": "linear_other",
                 "params": {
                     "coef": 0.2
-                }
+                },
+                "endpoint_type": "incidence"
             }
         },
         "adrenals": {
@@ -518,7 +530,8 @@
                 "model_type": "linear_other",
                 "params": {
                     "coef": 0.2
-                }
+                },
+                "endpoint_type": "incidence"
             }
         },
         "brain": {
@@ -541,7 +554,8 @@
                 "model_type": "linear_other",
                 "params": {
                     "coef": 0.2
-                }
+                },
+                "endpoint_type": "incidence"
             }
         },
         "surface_bone": {
@@ -564,7 +578,8 @@
                 "model_type": "linear_other",
                 "params": {
                     "coef": 0.2
-                }
+                },
+                "endpoint_type": "incidence"
             }
         },
         "thymus": {
@@ -587,7 +602,8 @@
                 "model_type": "linear_other",
                 "params": {
                     "coef": 0.2
-                }
+                },
+                "endpoint_type": "incidence"
             }
         }
     }

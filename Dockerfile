@@ -1,5 +1,5 @@
 # Multi-stage build
-FROM python:3.9-slim as builder
+FROM python:3.9-slim AS builder
 WORKDIR /app
 
 ENV PYTHONDONTWRITEBYTECODE=1
@@ -27,4 +27,7 @@ EXPOSE 5000
 ENV FLASK_APP=run.py
 ENV FLASK_ENV=production
 
-CMD ["gunicorn", "--bind", "0.0.0.0:5000", "--workers", "4", "--timeout", "300", "dose2risk.api:create_app()"]
+# Railway/Easypanel injetam a porta via variável $PORT em tempo de execução.
+# Usa bash (não sh/dash) pois o dash interpreta os parênteses de create_app() como
+# erro de sintaxe. As aspas simples ao redor do app string preservam os parênteses.
+CMD ["bash", "-c", "gunicorn --bind 0.0.0.0:${PORT:-5000} --workers 4 --timeout 300 'dose2risk.api:create_app()'"]

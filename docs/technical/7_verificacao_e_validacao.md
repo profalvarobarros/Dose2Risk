@@ -80,20 +80,24 @@ $$1.2 \times 10^{-1} \times 7.5 = 0.9$$
 
 ---
 
-## 3. Auditoria Automatizada
+## 3. Auditoria Automatizada (Auditoria Sombra)
 
 ### Módulo `AuditorConformidadeBeir`
 
-O sistema inclui um auditor independente que realiza **recálculos sombra** para verificar conformidade.
+O sistema inclui um auditor sombra independente que realiza recálculos automatizados e verifica a conformidade estrita de cada estimativa de risco.
 
 **Localização:** `dose2risk/core/auditor.py`
+
+**Ordem de Precedência de Validação:**
+1. **Integridade de Parâmetros**: O Auditor valida primeiramente a presença e correção dos **12 parâmetros biológicos e epidemiológicos obrigatórios** de cada modelo (ex: `beta`, `gamma`, `eta`, `latency`, `minimum_attained_age`, `ddref`, etc.). Se algum parâmetro estiver ausente ou malformado, é reportado erro imediato de parâmetro.
+2. **Checagem de Aplicabilidade por Sexo**: Somente após confirmar a integridade dos parâmetros, o Auditor avalia se o órgão é biologicamente aplicável ao sexo do indivíduo. Para sexos incompatíveis (ex: modelo de mama, útero ou ovário para homens), o Auditor atribui `applicable = False` com a justificativa explicativa `"Modelo biológico não aplicável para este sexo"`.
 
 **Funcionalidades:**
 | Função | Descrição |
 |--------|-----------|
 | `carregar_referencias()` | Carrega parâmetros do JSON oficial |
 | `auditar_execucao()` | Processa o log e valida cada cálculo |
-| `_recálculo_sombra_vii()` | Recalcula usando BEIR VII |
+| `_recalculo_sombra_vii()` | Recalcula usando BEIR VII |
 | `_recalculo_sombra_v()` | Recalcula usando BEIR V |
 | `_gerar_relatorio_markdown()` | Gera relatório de conformidade |
 

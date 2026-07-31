@@ -14,7 +14,8 @@ class AuditorConformidadeBeir:
     implementação das equações matemáticas para realizar uma "Auditoria Sombra" (Shadow Audit).
     """
     
-    TOLERANCIA_NUMERICA = 1e-6 # Tolerância para comparação de float
+    TOLERANCIA_RELATIVA = 1e-12
+    TOLERANCIA_ABSOLUTA = 1e-15
 
     def __init__(self, caminho_log_execucao: str, caminho_params_json: str, pasta_saida: str):
         """
@@ -143,8 +144,20 @@ class AuditorConformidadeBeir:
         sexo_log = contexto[0]
         orgao_log = contexto[1]
         
-        dose_sv = float(dados_log.get("Dose_Sv", 0.0))
-        err_sistema = float(dados_log.get("Result_ERR", 0.0))
+        raw_dose = dados_log.get("Dose_Sv", 0.0)
+        if isinstance(raw_dose, (int, float)):
+            dose_sv = float(raw_dose)
+        elif raw_dose is not None and str(raw_dose).strip() not in ("None", "N/A", "null", ""):
+            dose_sv = float(raw_dose)
+        else:
+            dose_sv = 0.0
+
+        raw_err = dados_log.get("Result_ERR")
+        if raw_err is None or str(raw_err).strip() in ("None", "N/A", "null", ""):
+            err_sistema = None
+        else:
+            err_sistema = float(raw_err)
+
         modelo_sistema = dados_log.get("Model")
         params_usados = dados_log.get("Params", {})
 
@@ -201,27 +214,23 @@ class AuditorConformidadeBeir:
 
         # 4. Comparação
         trace.append(f"**Confronto de Resultados**:")
-        if math.isnan(err_sistema):
-            if not math.isnan(err_auditor):
-                 erros.append("CALCULO")
-                 trace.append(f"❌ Sistema=NaN vs Auditor={err_auditor:.4e}")
+        if err_sistema is None or (isinstance(err_sistema, float) and math.isnan(err_sistema)):
+            if err_auditor is not None and not (isinstance(err_auditor, float) and math.isnan(err_auditor)):
+                erros.append("CALCULO")
+                trace.append(f"❌ Sistema=N/A vs Auditor={err_auditor:.16e}")
             else:
-                 trace.append(f"✅ Ambos NaN (Risco Indefinido)")
+                trace.append(f"✅ Ambos N/A / Não Aplicável (Risco Indefinido)")
         else:
-            diferenca = abs(err_sistema - err_auditor)
-            if diferenca > self.TOLERANCIA_NUMERICA:
-                if err_auditor != 0:
-                    erro_rel = diferenca / abs(err_auditor)
-                    if erro_rel > 0.01:
-                        erros.append("CALCULO")
-                        trace.append(f"❌ DISCREPÂNCIA > 1%. Sist: {err_sistema:.4e}, Audit: {err_auditor:.4e}")
-                    else:
-                         trace.append(f"⚠️ Diferença marginal ({erro_rel:.2%}). Aceitável.")
-                else:
-                    erros.append("CALCULO")
-                    trace.append(f"❌ Erro Crítico. Sist: {err_sistema:.4e} vs Audit: 0.0")
+            if err_auditor is None or (isinstance(err_auditor, float) and math.isnan(err_auditor)):
+                erros.append("CALCULO")
+                trace.append(f"❌ Sistema={err_sistema:.16e} vs Auditor=N/A")
             else:
-                trace.append(f"✅ Valores idênticos (Delta={diferenca:.2e}).")
+                diferenca = abs(err_sistema - err_auditor)
+                if not math.isclose(err_sistema, err_auditor, rel_tol=self.TOLERANCIA_RELATIVA, abs_tol=self.TOLERANCIA_ABSOLUTA):
+                    erros.append("CALCULO")
+                    trace.append(f"❌ DISCREPÂNCIA > Tolerância. Sist: {err_sistema:.16e}, Audit: {err_auditor:.16e}, Delta: {diferenca:.16e}")
+                else:
+                    trace.append(f"✅ Valores idênticos dentro da tolerância (Delta={diferenca:.16e}).")
 
         return self._formatar_resultado(id_linha, contexto, erros, avisos, err_sistema, err_auditor, modelo_sistema, trace)
 
@@ -337,6 +346,72 @@ class AuditorConformidadeBeir:
             trace.append(f"- **Cálculo**: ({alpha2}*D + {alpha3}*D^2) * exp({beta})")
             return res, trace
 
+        elif tipo_modelo == 'breast_incidence_temporal':
+            # Acesso estrito aos 12 parâmetros sem fallbacks silenciosos
+            try:
+                latency = params_v["latency"]
+                min_att_age = params_v["minimum_attained_age"]
+                constant = params_v["constant"]
+                coef_young = params_v["coef_young"]
+                threshold_young = params_v["threshold_young"]
+                coef_old = params_v["coef_old"]
+                threshold_old = params_v["threshold_old"]
+                coef_log_t = params_v["coef_log_t"]
+                t_ref = params_v["t_ref"]
+                coef_log_t_early = params_v["coef_log_t_early"]
+                t_ref_early = params_v["t_ref_early"]
+                t_threshold_early = params_v["t_threshold_early"]
+            except KeyError as e:
+                trace.append(f"- ERRO: Parâmetro obrigatório ausente na configuração do auditor: {e}")
+                return math.nan, trace
+
+            # Validações semânticas e operacionais
+            param_dict = {
+                "latency": latency, "minimum_attained_age": min_att_age, "constant": constant,
+                "coef_young": coef_young, "threshold_young": threshold_young, "coef_old": coef_old,
+                "threshold_old": threshold_old, "coef_log_t": coef_log_t, "t_ref": t_ref,
+                "coef_log_t_early": coef_log_t_early, "t_ref_early": t_ref_early, "t_threshold_early": t_threshold_early
+            }
+            for p_name, p_val in param_dict.items():
+                if isinstance(p_val, bool) or not isinstance(p_val, (int, float)):
+                    trace.append(f"- ERRO: Parâmetro '{p_name}' deve ser numérico e não booleano.")
+                    return math.nan, trace
+                if not math.isfinite(p_val):
+                    trace.append(f"- ERRO: Parâmetro '{p_name}' deve ser finito.")
+                    return math.nan, trace
+
+            if latency <= 0 or min_att_age <= 0 or t_ref <= 0 or t_ref_early <= 0:
+                trace.append("- ERRO: Latência, idade mínima ou tempos de referência devem ser maiores que zero.")
+                return math.nan, trace
+            if threshold_young >= threshold_old:
+                trace.append("- ERRO: threshold_young deve ser menor que threshold_old.")
+                return math.nan, trace
+            if t_ref_early != t_threshold_early:
+                trace.append(f"- ERRO: Continuidade violada: t_ref_early ({t_ref_early}) != t_threshold_early ({t_threshold_early}).")
+                return math.nan, trace
+
+            # Validação de Aplicabilidade por Sexo (executada apenas após validação de parâmetros)
+            if sexo == 'male':
+                trace.append("- Sexo masculino: Modelo de incidência de mama BEIR V não aplicável.")
+                return None, trace
+
+            if tempo < latency or ia < min_att_age:
+                trace.append(f"- Latência/Idade não atingida: tempo={tempo} < {latency} ou ia={ia} < {min_att_age}.")
+                return 0.0, trace
+
+            BZ = constant
+            if ie < threshold_young:
+                BZ += coef_young
+            if ie >= threshold_old:
+                BZ += coef_old
+            BZ += coef_log_t * math.log(tempo / t_ref)
+            if tempo < t_threshold_early:
+                BZ += coef_log_t_early * math.log(tempo / t_ref_early)
+
+            res = dose * math.exp(BZ)
+            trace.append(f"- **Cálculo Temporal Mama**: ERR = {dose:.16e} * exp({BZ:.16e}) = {res:.16e}")
+            return res, trace
+
         elif tipo_modelo == 'breast_age_dependent':
             if sexo != 'female': 
                 trace.append("- Sexo masculino: Risco Mama = 0.")
@@ -350,8 +425,8 @@ class AuditorConformidadeBeir:
                     trace.append(f"- Faixa Etária detectada < {b['max_age']}: Coef={coef}")
                     break
             
-            res = coef * 2.0 * dose # Fator explicito
-            trace.append(f"- **Cálculo**: {coef} * 2.0 * {dose}")
+            res = coef * dose
+            trace.append(f"- **Cálculo**: {coef} * {dose}")
             return res, trace
 
         elif tipo_modelo == 'thyroid_age_dependent':
@@ -400,12 +475,19 @@ class AuditorConformidadeBeir:
             f.write(f"## 2. Auditoria Individual (Linha a Linha)\n")
             f.write(f"> Este relatório contém o rastreamento matemático detalhado de TODAS as linhas processadas.\n\n")
             
+            def _format_val(v):
+                if v is None or v == "N/A" or v == "None":
+                    return "N/A"
+                if isinstance(v, float) and math.isnan(v):
+                    return "N/A"
+                return str(v)
+
             for reg in self.registros_auditoria:
                 icon = "✅" if reg['status_geral'] == "APROVADO" else "❌"
                 ctx = ' | '.join(reg['contexto'])
                 
                 f.write(f"### {icon} Linha {reg['id_linha']}: {ctx}\n")
-                f.write(f"**Comparativo**: Sistema=`{reg['valor_sistema']:.4e}` | Auditor=`{reg['valor_auditor']:.4e}`\n\n")
+                f.write(f"**Comparativo**: Sistema=`{_format_val(reg['valor_sistema'])}` | Auditor=`{_format_val(reg['valor_auditor'])}`\n\n")
                 
                 if reg['erros']:
                     f.write("**⚠️ Falhas Detectadas:**\n")

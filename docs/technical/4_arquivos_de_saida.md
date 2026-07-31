@@ -56,19 +56,21 @@ data/outputs/<uuid>/
 | **Uso** | Verificação manual de doses agregadas por órgão |
 
 ### 3. `3_calculated_risks_ERR_... .csv` (Etapa 3: Cálculo de Risco)
-Este é o arquivo principal de resultados.
+Este é o arquivo principal de resultados em **formato legado padrão limpo**.
 
 | Aspecto | Descrição |
 |---------|-----------|
 | **Conteúdo** | Cálculos de dose e risco relativo (ERR) |
-| **row_id** | Primeira coluna, chave para auditoria |
-| **Colunas Dinâmicas** | Presença de `dose_Sv_...`, `model_...`, `ERR_...` depende dos filtros |
-| **Supressão** | Cenários com dose > 4 Sv podem ser omitidos (configurável) |
+| **Formato** | CSV separado por ponto e vírgula (`;`) |
+| **Colunas Base** | `row_id`, `sex`, `age_at_exposure`, `attained_age`, `hotspot_organ`, `beir_VII_organ_equivalence` |
+| **Colunas de Cenário** | Para cada cenário de dose (ex: `A_0.03`), inclui exatamente: `dose_Sv_{cen}`, `model_{cen}`, `ERR_{cen}` |
+| **Isolamento de Metadados** | Metadados estendidos (`model_type`, `endpoint_type`, `applicable`, `latency`, `minimum_attained_age`, `non_applicability_reason`) e o valor de `aggregated_CRI` são omitidos deste CSV para manter a compatibilidade legada com ferramentas de visualização e scripts externos. |
+| **Supressão** | Cenários com 100% dos dados filtrados por dose alta (> 4 Sv) podem ser omitidos se a trava de segurança estiver ativa. |
 
 **Exemplo de Colunas:**
-| row_id | sex | hotspot_organ | dose_Sv_A_0.03 | model_A_0.03 | ERR_A_0.03 |
-|--------|-----|---------------|----------------|--------------|------------|
-| 10 | male | lung | 0.500 | BEIR_V | 0.12 |
+| row_id | sex | age_at_exposure | attained_age | hotspot_organ | beir_VII_organ_equivalence | dose_Sv_A_0.03 | model_A_0.03 | ERR_A_0.03 |
+|--------|-----|-----------------|--------------|---------------|----------------------------|----------------|--------------|------------|
+| 1 | male | 10 | 70 | adrenals | other_solid | 0.39 | BEIR_V | 0.078 |
 
 ### 4. `charts/` (Visualização Gráfica)
 | Campo | Descrição |
